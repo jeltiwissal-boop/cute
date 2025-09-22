@@ -1,0 +1,26 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<style>
+  .ub{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:14px}
+  .ub .who{display:flex;align-items:center;gap:10px}
+  .ub img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #ffd0e6}
+  .ub .logout{border:none;border-radius:10px;padding:8px 12px;font-weight:700;color:#fff;
+              background:linear-gradient(135deg,#ff8ac9,#a78bfa);cursor:pointer}
+  .ub .hello{font-weight:700;color:#ff6fa5}
+</style>
+<div class="ub">
+  <div class="who">
+    <%
+      String name = (String) session.getAttribute("userName");
+      String email = (String) session.getAttribute("userEmail");
+      String pic = (String) session.getAttribute("userPicture");
+      String who = (name!=null && !name.isBlank()) ? name : (email!=null? email : "Utilisateur");
+    %>
+    <% if (pic != null && !pic.isBlank()) { %>
+      <img src="<%= pic %>" alt="avatar">
+    <% } %>
+    <div class="hello">Bonjour, <%= who %> ✨</div>
+  </div>
+  <form method="post" action="${pageContext.request.contextPath}/logout">
+    <button class="logout" type="submit">Se déconnecter</button>
+  </form>
+</div>

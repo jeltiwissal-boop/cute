@@ -1,0 +1,127 @@
+<%@ page language="java" contentType="text/html; charset=UTF-8"
+    pageEncoding="UTF-8"%>
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Insert title here</title>
+</head>
+<body>
+<!-- Music bar (put near the end of <body>, include once per page) -->
+<style>
+  .music-bar{
+    position:fixed; left:16px; bottom:16px; z-index:9999;
+    display:flex; align-items:center; gap:8px;
+    background:#fff; border:2px solid #ffd0e6; border-radius:999px; 
+    padding:8px 12px; box-shadow:0 8px 20px rgba(255,105,180,.25);
+    font-family:Poppins,system-ui; color:#b30059;
+  }
+  .music-btn{
+    border:none; cursor:pointer; border-radius:999px; padding:8px 10px;
+    background:linear-gradient(135deg,#ff8ac9,#a78bfa); color:#fff; font-weight:700;
+  }
+  .music-vol{ width:120px }
+  .music-msg{ font-size:.85rem; opacity:.8 }
+  @media (max-width:600px){ .music-vol{ width:90px } }
+</style>
+
+<div class="music-bar" role="region" aria-label="Lecteur musique">
+  <button id="musicToggle" class="music-btn" type="button">▶︎ Musique</button>
+  <input id="musicVol" class="music-vol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+  <span id="musicMsg" class="music-msg"></span>
+</div>
+
+<audio id="bgm" preload="auto" loop>
+  <source src="${pageContext.request.contextPath}/assets/music/lofi.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+(function(){
+  const audio  = document.getElementById('bgm');
+  const toggle = document.getElementById('musicToggle');
+  const vol    = document.getElementById('musicVol');
+  const msg    = document.getElementById('musicMsg');
+
+  const st = {
+    get playing(){ return localStorage.getItem('bgmPlaying') === '1'; },
+    set playing(v){ localStorage.setItem('bgmPlaying', v ? '1' : '0'); },
+    get volume(){ const v = parseFloat(localStorage.getItem('bgmVol')); return isNaN(v)? 0.4 : v; },
+    set volume(v){ localStorage.setItem('bgmVol', String(v)); },
+    get t(){ const v=parseFloat(localStorage.getItem('bgmTime')); return isNaN(v)? 0 : v; },
+    set t(v){ localStorage.setItem('bgmTime', String(v)); }
+  };
+
+  function setMsg(text){ msg.textContent = text || ''; }
+  function ui(){ toggle.textContent = audio.paused ? '▶︎ Musique' : '⏸ Pause'; }
+
+  // init volume/state
+  audio.volume = st.volume; vol.value = st.volume;
+  ui(); setMsg('');
+
+  async function playMaybe(){
+    try {
+      if (audio.currentTime < 0.5 && st.t > 0) audio.currentTime = st.t;
+      await audio.play();
+      st.playing = true;
+      setMsg('');
+    } catch(e){
+      // Autoplay blocked until click/gesture.
+      setMsg('Clique pour démarrer la musique 🎵');
+    }
+    ui();
+  }
+
+  // events
+  toggle.addEventListener('click', async ()=>{
+    if (audio.paused){ await playMaybe(); }
+    else { audio.pause(); st.playing = false; ui(); setMsg(''); }
+  });
+
+  vol.addEventListener('input', ()=>{
+    audio.volume = parseFloat(vol.value||'0.4');
+    st.volume = audio.volume;
+  });
+
+  // Persist current time
+  setInterval(()=>{ if (!audio.paused) st.t = audio.currentTime; }, 1500);
+  window.addEventListener('beforeunload', ()=>{ if (!audio.paused) st.t = audio.currentTime; });
+
+  // Diagnostics + auto-retry
+  let retryTimer = null;
+  function scheduleRetry(){
+    clearTimeout(retryTimer);
+    if (!st.playing) return; // only retry if user wants music
+    retryTimer = setTimeout(()=>{ playMaybe(); }, 1500);
+  }
+
+  audio.addEventListener('abort', ()=>{
+    setMsg('Chargement annulé. Ré-essai…'); scheduleRetry();
+  });
+  audio.addEventListener('stalled', ()=>{
+    setMsg('Connexion lente… Ré-essai…'); scheduleRetry();
+  });
+  audio.addEventListener('error', ()=>{
+    const e = audio.error;
+    let m = 'Erreur audio.';
+    if (e){
+      // 1 = ABORTED, 2 = NETWORK, 3 = DECODE, 4 = SRC_NOT_SUPPORTED
+      if (e.code === 4) m = 'Format/URL non supporté (vérifie le chemin).';
+      if (e.code === 2) m = 'Erreur réseau. Vérifie l’URL.';
+    }
+    setMsg(m);
+  });
+  audio.addEventListener('canplaythrough', ()=>{ setMsg(''); });
+
+  // Start on first interaction if user left it ON previously
+  if (st.playing){
+    // some browsers need a user gesture; this ensures it after first click/tap
+    window.addEventListener('pointerdown', playMaybe, {once:true});
+    // also try once immediately (will fail silently on strict autoplay policies)
+    playMaybe();
+  }
+})();
+</script>
+
+
+</body>
+</html>
